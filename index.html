@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffe9f3">
+<title>Decision Spinner — 결정 룰렛</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{font-family:'Noto Sans KR','Malgun Gothic',-apple-system,sans-serif;
+    background:linear-gradient(160deg,#ffeef6 0%,#efe9ff 45%,#e3f4ff 100%) fixed;
+    color:#5b4a68;min-height:100vh;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    display:flex;flex-direction:column;align-items:center;}
+  /* 둥둥 떠다니는 파스텔 방울 */
+  .blob{position:fixed;border-radius:50%;filter:blur(46px);opacity:.55;pointer-events:none;z-index:-1;}
+  .blob.b1{width:260px;height:260px;background:#ffd3e4;top:-60px;left:-60px;}
+  .blob.b2{width:300px;height:300px;background:#d6ccff;bottom:-80px;right:-70px;}
+  .blob.b3{width:200px;height:200px;background:#c9ecff;top:40%;left:-90px;}
+
+  header{padding:22px 0 6px;text-align:center;max-width:420px;width:100%;}
+  header h1{font-size:24px;font-weight:900;letter-spacing:-.5px;color:#4a3a5c;}
+  header h1 .a{background:linear-gradient(95deg,#ff8fb6,#b794ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  header .sub{font-size:12px;color:#9a8aaa;margin-top:5px;font-weight:600;}
+
+  .wheelwrap{position:relative;width:100%;max-width:350px;aspect-ratio:1;margin:10px auto 6px;}
+  canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 14px 26px rgba(183,148,255,.28));}
+  .pointer{position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:0;height:0;
+    border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid #ff8fb6;
+    filter:drop-shadow(0 3px 5px rgba(255,143,182,.5));z-index:2;}
+  .pointer::after{content:'';position:absolute;top:-30px;left:-7px;width:14px;height:14px;border-radius:50%;background:#ff8fb6;}
+  .hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;
+    background:linear-gradient(135deg,#ffafc9,#b794ff);color:#fff;border:4px solid #fff;font-weight:900;font-size:14px;cursor:pointer;
+    box-shadow:0 8px 24px rgba(183,148,255,.5);z-index:2;transition:transform .15s;}
+  .hub:hover{transform:translate(-50%,-50%) scale(1.06);}
+  .hub:active{transform:translate(-50%,-50%) scale(.92);}
+
+  .result{min-height:32px;font-size:21px;font-weight:900;text-align:center;margin:6px 0 4px;
+    background:linear-gradient(95deg,#ff7fae,#9f7bff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+
+  .hist{max-width:420px;width:100%;font-size:12px;color:#9a8aaa;text-align:center;margin:0 0 12px;min-height:20px;
+    display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;font-weight:600;}
+  .hist b{color:#9f7bff;font-weight:800;}
+  .minibtn{background:#fff;border:1.5px solid #f0d9ff;color:#b794ff;border-radius:999px;padding:3px 10px;
+    font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(183,148,255,.15);transition:transform .1s;}
+  .minibtn:hover{background:#faf5ff;}
+  .minibtn:active{transform:scale(.93);}
+
+  .panel{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);border:1.5px solid #fff;border-radius:24px;
+    padding:16px;max-width:420px;width:100%;box-shadow:0 12px 32px rgba(183,148,255,.22);}
+  .rowhead{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px;}
+  .rowhead h2,.panel>h2{font-size:13px;color:#9a8aaa;font-weight:800;}
+  .panel>h2{margin-bottom:8px;}
+
+  .opts{display:flex;flex-direction:column;gap:7px;max-height:200px;overflow-y:auto;}
+  .opt{display:flex;align-items:center;gap:8px;background:#fff;border:1.5px solid #f3ecff;border-radius:14px;padding:7px 9px;
+    box-shadow:0 2px 8px rgba(183,148,255,.08);}
+  .opt .dot{width:13px;height:13px;border-radius:50%;flex-shrink:0;box-shadow:inset 0 -2px 3px rgba(0,0,0,.08);}
+  .opt input{flex:1;background:transparent;border:0;color:#5b4a68;font-size:14px;font-weight:600;font-family:inherit;min-width:0;outline:none;}
+  .opt .wcnt{font-size:10px;font-weight:800;color:#9f7bff;background:#f3ecff;border-radius:999px;padding:2px 8px;white-space:nowrap;}
+  .opt button{background:#ffeef3;border:0;color:#ff8fb6;width:28px;height:28px;border-radius:50%;font-size:14px;font-weight:800;cursor:pointer;transition:transform .1s;}
+  .opt button:active{transform:scale(.88);}
+
+  .addrow{display:flex;gap:7px;margin-top:10px;}
+  .addrow input{flex:1;background:#fff;border:1.5px solid #f0d9ff;color:#5b4a68;padding:11px 14px;border-radius:999px;
+    font-size:14px;font-weight:600;font-family:inherit;min-width:0;outline:none;transition:border-color .15s;}
+  .addrow input:focus{border-color:#b794ff;}
+  .addrow input::placeholder{color:#c4b5d4;}
+  .addrow button{background:linear-gradient(135deg,#ffafc9,#b794ff);color:#fff;border:0;border-radius:999px;padding:0 18px;
+    font-weight:900;font-size:14px;cursor:pointer;min-height:42px;box-shadow:0 4px 12px rgba(183,148,255,.35);transition:transform .1s;}
+  .addrow button:active{transform:scale(.94);}
+
+  .presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:4px;}
+  .preset{background:#fff;border:1.5px solid #f3ecff;color:#8a7a9a;border-radius:999px;padding:8px 13px;
+    font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 2px 8px rgba(183,148,255,.1);transition:transform .1s;}
+  .preset:hover{border-color:#e3d3ff;background:#faf7ff;}
+  .preset:active{transform:scale(.94);}
+
+  canvas.win{animation:winPulse .6s ease 2;}
+  @keyframes winPulse{0%,100%{filter:drop-shadow(0 14px 26px rgba(183,148,255,.28));}50%{filter:drop-shadow(0 0 22px rgba(255,143,182,.75));}}
+  footer{font-size:11px;color:#b8a8c8;margin:16px 0;text-align:center;font-weight:600;}
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<header>
+  <h1>🎀 <span class="a">결정 룰렛</span></h1>
+  <div class="sub">고민될 땐 돌려서 결정! 항목을 넣고 SPIN ✨</div>
+</header>
+
+<div class="wheelwrap">
+  <div class="pointer"></div>
+  <canvas id="wheel" width="640" height="640"></canvas>
+  <button class="hub" id="spinBtn">SPIN</button>
+</div>
+<div class="result" id="result" aria-live="polite">&nbsp;</div>
+<div class="hist" id="hist">
+  <span id="histTxt"></span>
+  <button class="minibtn" id="resetHist" style="display:none">🧹 최근 지우기</button>
+</div>
+
+<div class="panel">
+  <h2>🍭 빠른 프리셋</h2>
+  <div class="presets" id="presets">
+    <button class="preset" data-p="lunch">🍽️ 점심</button>
+    <button class="preset" data-p="yesno">🤔 Yes/No</button>
+    <button class="preset" data-p="coin">🪙 동전</button>
+    <button class="preset" data-p="dice">🎲 1~6</button>
+    <button class="preset" data-p="updown">🔼 사다리(4)</button>
+  </div>
+  <div class="rowhead">
+    <h2>🧺 항목 (2개 이상)</h2>
+    <button class="minibtn" id="resetWins">↺ 횟수 초기화</button>
+  </div>
+  <div class="opts" id="opts"></div>
+  <div class="addrow">
+    <input id="newOpt" placeholder="새 항목 입력 후 추가 (예: 치킨)" maxlength="20" enterkeyhint="done">
+    <button id="addBtn">＋ 추가</button>
+  </div>
+</div>
+<footer>Toolbelt Co · Decision Spinner · MIT · 광고 0 · 오프라인</footer>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$('wheel'),ctx=cv.getContext('2d');
+const LS='spinner_opts_v1';
+const COLORS=['#ffb3c6','#a8d8ff','#ffe08a','#b8ecc9','#d9c2ff','#ffcba8','#a5e8de','#f7b6e8'];
+let opts=[];
+let angle=0,spinning=false,vel=0;
+// v1.1
+const LS_HIST='spinner_hist_v1';
+let hist=[];
+const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PRESETS={
+  lunch:['치킨','피자','중국집','분식','한식','샐러드'],
+  yesno:['예','아니오'],
+  coin:['앞면','뒷면'],
+  dice:['1','2','3','4','5','6'],
+  updown:['A','B','C','D']
+};
+let confetti=[];
+// v.u.1.0 콘텐츠: 항목별 당첨 횟수 통계
+const LS_WIN='spinner_wins_v1';
+let wins={};
+function loadWins(){try{const s=JSON.parse(localStorage.getItem(LS_WIN));if(s&&typeof s==='object')wins=s;}catch(e){}}
+function saveWins(){try{localStorage.setItem(LS_WIN,JSON.stringify(wins));}catch(e){}}
+
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(LS));if(Array.isArray(s)&&s.length)opts=s;}catch(e){}
+  if(!opts.length)opts=['치킨','피자','중국집','집밥'];
+}
+function save(){try{localStorage.setItem(LS,JSON.stringify(opts));}catch(e){}}
+
+function renderOpts(){
+  const box=$('opts');box.innerHTML='';
+  opts.forEach((o,i)=>{
+    const w=wins[o]||0;
+    const row=document.createElement('div');row.className='opt';
+    row.innerHTML='<span class="dot" style="background:'+COLORS[i%COLORS.length]+'"></span>'+
+      '<input value="'+o.replace(/"/g,'&quot;')+'" data-i="'+i+'" maxlength="20">'+
+      (w>0?'<span class="wcnt">'+w+'회</span>':'')+
+      '<button data-del="'+i+'" aria-label="삭제">✕</button>';
+    box.appendChild(row);
+  });
+  // 엔진: 스핀 중에는 편집 잠금(파일/상태 꼬임 방지)
+  box.querySelectorAll('input').forEach(inp=>inp.oninput=()=>{if(spinning){renderOpts();return;}opts[+inp.dataset.i]=inp.value;save();drawWheel();});
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(spinning)return;if(opts.length<=2){flash('항목은 2개 이상이어야 해요');return;}opts.splice(+b.dataset.del,1);save();renderOpts();drawWheel();});
+}
+
+function drawWheel(){
+  const n=opts.length,R=320,cx=320,cy=320;
+  ctx.clearRect(0,0,640,640);
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+  const seg=(Math.PI*2)/n;
+  for(let i=0;i<n;i++){
+    const a0=i*seg,a1=a0+seg;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R,a0,a1);ctx.closePath();
+    ctx.fillStyle=COLORS[i%COLORS.length];ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=3;ctx.stroke();
+    // label
+    ctx.save();ctx.rotate(a0+seg/2);ctx.textAlign='right';ctx.fillStyle='#5b4a68';
+    ctx.font='800 '+Math.max(16,Math.min(30,260/n+10))+'px sans-serif';
+    const t=opts[i].length>9?opts[i].slice(0,9)+'…':opts[i];
+    ctx.fillText(t,R-22,8);ctx.restore();
+  }
+  ctx.restore();
+  // 그래픽: 화이트 림 + 파스텔 이중 링
+  ctx.beginPath();ctx.arc(cx,cy,R+7,0,Math.PI*2);ctx.strokeStyle='#ffffff';ctx.lineWidth=12;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,R+12,0,Math.PI*2);ctx.strokeStyle='rgba(183,148,255,.35)';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,R-2,0,Math.PI*2);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;ctx.stroke();
+}
+
+let actx=null;
+function tick(){try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=900;g.gain.setValueAtTime(0.03,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+0.03);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+0.03);}catch(e){}}
+
+function spin(){
+  if(spinning)return;
+  if(opts.length<2){flash('항목을 2개 이상 넣어주세요');return;}
+  spinning=true;$('result').innerHTML='&nbsp;';cv.classList.remove('win');
+  $('spinBtn').textContent='…';                  // 폴리시: 스핀 중 표시
+  vel=0.35+Math.random()*0.12;
+  let lastSeg=-1;
+  const decay=REDUCED?0.92:0.985; // 모션 최소화 설정 시 빠르게 정지
+  function step(){
+    angle+=vel;vel*=decay;
+    const n=opts.length,seg=(Math.PI*2)/n;
+    const cur=Math.floor(((angle%(Math.PI*2))/seg));
+    if(cur!==lastSeg){lastSeg=cur;tick();}
+    drawWheel();
+    if(vel>0.002)requestAnimationFrame(step);
+    else{spinning=false;showResult();}
+  }
+  requestAnimationFrame(step);
+}
+function showResult(){
+  const n=opts.length,seg=(Math.PI*2)/n;
+  // 포인터는 12시 방향(-PI/2). 휠 회전 angle 기준 그 지점의 세그먼트 계산
+  const pointer=(-Math.PI/2 - angle)%(Math.PI*2);
+  const norm=(pointer%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+  const idx=Math.floor(norm/seg)%n;
+  const pick=opts[idx];
+  $('result').textContent='🎉 '+pick;
+  $('spinBtn').textContent='SPIN';               // 폴리시: 스핀 종료 표시 복구
+  cv.classList.add('win');                       // v1.1: 당첨 하이라이트
+  wins[pick]=(wins[pick]||0)+1; saveWins(); renderOpts(); // v.u.1.0 콘텐츠: 당첨 횟수 통계
+  hist.unshift(pick);if(hist.length>5)hist.pop();saveHist();renderHist(); // v1.1: 결과 히스토리
+  if(!REDUCED)spawnConfetti();                    // v1.1: 색종이
+  try{if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();[523,659,784].forEach((f,i)=>setTimeout(()=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0.06,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+0.2);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+0.2);},i*110));}catch(e){}
+}
+function flash(msg){const r=$('result');r.textContent=msg;setTimeout(()=>{if(r.textContent===msg)r.innerHTML='&nbsp;';},1600);}
+
+// v1.1: 히스토리
+function loadHist(){try{const s=JSON.parse(localStorage.getItem(LS_HIST));if(Array.isArray(s))hist=s.slice(0,5);}catch(e){}}
+function saveHist(){try{localStorage.setItem(LS_HIST,JSON.stringify(hist));}catch(e){}}
+function escapeH(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function renderHist(){
+  $('histTxt').innerHTML=hist.length?('최근: '+hist.map(h=>'<b>'+escapeH(h)+'</b>').join(' · ')):'';
+  $('resetHist').style.display=hist.length?'':'none'; // v.u.1.0: 기록 있을 때만 지우기 버튼
+}
+// v1.1: 색종이 (Web Animations API, 외부 의존 0)
+function spawnConfetti(){
+  const cols=['#ffb3c6','#a8d8ff','#ffe08a','#b8ecc9','#d9c2ff','#ffcba8'];
+  for(let i=0;i<28;i++){
+    const d=document.createElement('div');
+    d.style.cssText='position:fixed;top:-14px;width:9px;height:14px;z-index:50;pointer-events:none;border-radius:3px;';
+    d.style.left=(Math.random()*100)+'vw';d.style.background=cols[i%cols.length];
+    document.body.appendChild(d);
+    const dur=900+Math.random()*900,rot=Math.random()*720-360,dx=(Math.random()*120-60);
+    try{d.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:'translate('+dx+'px,'+(window.innerHeight+50)+'px) rotate('+rot+'deg)',opacity:.85}],{duration:dur,easing:'ease-in'});}catch(e){}
+    setTimeout(()=>d.remove(),dur);
+  }
+}
+// v1.1: 프리셋 빠른 적용
+document.querySelectorAll('#presets .preset').forEach(b=>b.onclick=()=>{if(spinning)return;const p=PRESETS[b.dataset.p];if(!p)return;opts=p.slice();save();renderOpts();drawWheel();$('result').innerHTML='&nbsp;';cv.classList.remove('win');});
+$('spinBtn').onclick=spin;
+$('addBtn').onclick=()=>{if(spinning)return;const v=$('newOpt').value.trim();if(!v)return;if(opts.length>=12){flash('최대 12개까지');return;}opts.push(v);$('newOpt').value='';save();renderOpts();drawWheel();};
+$('newOpt').addEventListener('keydown',e=>{if(e.key==='Enter')$('addBtn').click();});
+// v.u.1.0: 횟수 초기화 / 최근 기록 초기화
+$('resetWins').onclick=()=>{if(spinning)return;wins={};saveWins();renderOpts();flash('당첨 횟수를 초기화했어요 ✨');};
+$('resetHist').onclick=()=>{if(spinning)return;hist=[];saveHist();renderHist();flash('최근 기록을 지웠어요 🧹');};
+// 폴리시: Space로 스핀 (입력칸 포커스 중엔 제외)
+window.addEventListener('keydown',e=>{ if(e.key===' '&&document.activeElement!==$('newOpt')&&document.activeElement.tagName!=='INPUT'){spin();e.preventDefault();} });
+
+load();loadHist();loadWins();renderOpts();renderHist();drawWheel();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+})();
+</script>
+</body>
+</html>
